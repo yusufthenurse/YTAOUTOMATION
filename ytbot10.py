@@ -3,16 +3,40 @@ import requests
 import moviepy.editor as mp
 from pydub import AudioSegment
 import subprocess
+import shutil
 
-def synthesize_audio_xtts_cli(text, output_path="output.wav", speaker_wav=None):
-    command = [
-        "tts", "--model_name", "tts_models/multilingual/multi-dataset/xtts_v2",
-        "--text", text, "--language_idx", "tr", "--out_path", output_path
-    ]
+
+def synthesize_audio_openvoice(text, output_path="output.wav", speaker_wav=None):
+    """Generate speech using OpenVoice."""
+    openvoice_dir = "./OpenVoice"
+    input_file = os.path.join(openvoice_dir, "input.txt")
+    output_dir = os.path.join(openvoice_dir, "output")
+    generated_file = os.path.join(output_dir, "output.wav")
+
+    # prepare input text
+    os.makedirs(openvoice_dir, exist_ok=True)
+    with open(input_file, "w", encoding="utf-8") as f:
+        f.write(text)
+
+    # remove old outputs
+    if os.path.exists(output_dir):
+        shutil.rmtree(output_dir)
+
+    # build the command
+    command = ["python", "infer.py", "--text_file", "input_file"]
     if speaker_wav:
-        command += ["--speaker_wav", speaker_wav]
-    subprocess.run(command, check=True)
+        command += ["--ref_audio", speaker_wav]
+
+    # run the model
+    subprocess.run(command, cwd=openvoice_dir, check=True)
+
+    # check and copy generated file
+    if not os.path.exists(generated_file):
+        raise FileNotFoundError("OpenVoice output.wav oluşturulamadı.")
+
+    shutil.copy(generated_file, output_path)
     return output_path
+
 
 def download_pexels_videos(api_key, search_terms, total_videos, max_duration):
     headers = {"Authorization": api_key}
@@ -105,7 +129,7 @@ def download_pixabay_videos(api_key, search_terms, total_videos, max_duration):
 
 def create_final_video(text, pexels_terms, pixabay_terms, pexels_api_key, pixabay_api_key, speaker_wav, music_path, total_pexels, total_pixabay, channel_name, intro_path, max_duration):
     text = text.lower()
-    tts_path = synthesize_audio_xtts_cli(text, speaker_wav=speaker_wav)
+    tts_path = synthesize_audio_openvoice(text, speaker_wav=speaker_wav)
     audio = AudioSegment.from_wav(tts_path)
     audio_duration = audio.duration_seconds
 
@@ -151,14 +175,20 @@ if __name__ == "__main__":
     pixabay_total = int(input("🎬 Kaç PIXABAY videosu indirilecek? "))
 
     channel_name = input("🧿 Sol üst köşe kanal adı: ")
+    
+    
+    clone_choice = input("🗣️ Ses klonlama yapmak ister misiniz? (1: Hayır, 2: Evet): ").strip()
+    speaker = None
+    if clone_choice == "2":
+        speaker_dir = "speaker"
+        speaker_files = [f for f in os.listdir(speaker_dir) if f.endswith(".wav")]
+        print("\n🎤 Speaker dosyaları:")
+        for idx, s in enumerate(speaker_files):
+            print(f"{idx+1}: {s}")
+        choice = int(input("🎤 Dosya numarası: "))
+        speaker = os.path.join(speaker_dir, speaker_files[choice - 1])
 
-    speaker_dir = "speaker"
-    speaker_files = [f for f in os.listdir(speaker_dir) if f.endswith(".wav")]
-    print("\n🎤 Speaker dosyaları:")
-    for idx, s in enumerate(speaker_files):
-        print(f"{idx+1}: {s}")
-    speaker_choice = int(input("🎤 Seçim (0: boş): "))
-    speaker = os.path.join(speaker_dir, speaker_files[speaker_choice - 1]) if speaker_choice != 0 else None
+
 
     music_dir = "background_music"
     music_files = [f for f in os.listdir(music_dir) if f.endswith((".mp3", ".wav"))]
