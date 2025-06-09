@@ -6,14 +6,21 @@ import openvoice as ov
 
 
 def synthesize_audio_openvoice(text, output_path="output.wav", speaker_wav=None):
-    """Generate speech using OpenVoice."""
-    tts = ov.TTS()
-    if speaker_wav:
-        audio = tts.synthesize(text, setup={"reference": speaker_wav})
-    else:
-        audio = tts.synthesize(text)
-    audio.save(output_path)
+from openvoice.api import BaseSpeakerTTS
+
+tts_engine = BaseSpeakerTTS()
+tts_engine.load_ckpt("checkpoints/base_speaker/snapshot_iter_10000.pth")
+
+def synthesize_audio_openvoice(text, output_path="output.wav", speaker_wav="resources/demo_speaker0.mp3"):
+    tts_engine.tts(
+        text=text,
+        output_path=output_path,
+        speaker=speaker_wav,
+        language="Turkish",
+        speed=1.0
+    )
     return output_path
+
 
 
 def download_pexels_videos(api_key, search_terms, total_videos, max_duration):
@@ -132,7 +139,7 @@ def create_final_video(text, pexels_terms, pixabay_terms, pexels_api_key, pixaba
     audio_mix = mp.CompositeAudioClip([narration, music])
     video_part = video_part.set_audio(audio_mix)
 
-    channel_text = mp.TextClip(channel_name, fontsize=42, color='white', font="Arial").set_position(("left", "top")).set_duration(video_part.duration)
+    channel_text = mp.TextClip(f"{channel_name}", fontsize=42, font="Arial-Bold", color='white', stroke_color='black', stroke_width=2).set_position(("left", "top")).set_duration(video_part.duration)
     video_with_text = mp.CompositeVideoClip([video_part, channel_text], size=target_size).set_fps(30)
 
     intro_clip = intro_clip.resize(target_size).set_fps(30).without_audio()
