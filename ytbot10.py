@@ -2,39 +2,17 @@ import os
 import requests
 import moviepy.editor as mp
 from pydub import AudioSegment
-import subprocess
-import shutil
+import openvoice as ov
 
 
 def synthesize_audio_openvoice(text, output_path="output.wav", speaker_wav=None):
     """Generate speech using OpenVoice."""
-    openvoice_dir = "./OpenVoice"
-    input_file = os.path.join(openvoice_dir, "input.txt")
-    output_dir = os.path.join(openvoice_dir, "output")
-    generated_file = os.path.join(output_dir, "output.wav")
-
-    # prepare input text
-    os.makedirs(openvoice_dir, exist_ok=True)
-    with open(input_file, "w", encoding="utf-8") as f:
-        f.write(text)
-
-    # remove old outputs
-    if os.path.exists(output_dir):
-        shutil.rmtree(output_dir)
-
-    # build the command
-    command = ["python", "infer.py", "--text_file", "input_file"]
+    tts = ov.TTS()
     if speaker_wav:
-        command += ["--ref_audio", speaker_wav]
-
-    # run the model
-    subprocess.run(command, cwd=openvoice_dir, check=True)
-
-    # check and copy generated file
-    if not os.path.exists(generated_file):
-        raise FileNotFoundError("OpenVoice output.wav oluşturulamadı.")
-
-    shutil.copy(generated_file, output_path)
+        audio = tts.synthesize(text, setup={"reference": speaker_wav})
+    else:
+        audio = tts.synthesize(text)
+    audio.save(output_path)
     return output_path
 
 
@@ -154,7 +132,7 @@ def create_final_video(text, pexels_terms, pixabay_terms, pexels_api_key, pixaba
     audio_mix = mp.CompositeAudioClip([narration, music])
     video_part = video_part.set_audio(audio_mix)
 
-    channel_text = mp.TextClip(channel_name, fontsize=42, color='white').set_position(("left", "top")).set_duration(video_part.duration)
+    channel_text = mp.TextClip(channel_name, fontsize=42, color='white', font="Arial").set_position(("left", "top")).set_duration(video_part.duration)
     video_with_text = mp.CompositeVideoClip([video_part, channel_text], size=target_size).set_fps(30)
 
     intro_clip = intro_clip.resize(target_size).set_fps(30).without_audio()
